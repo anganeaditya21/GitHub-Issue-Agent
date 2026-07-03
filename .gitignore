@@ -1,0 +1,21 @@
+# Secrets — NEVER commit real credentials
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# uv
+# (uv.lock IS committed on purpose — it pins exact versions for reproducibility)
+
+# IDE / OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
