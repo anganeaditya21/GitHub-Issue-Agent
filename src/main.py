@@ -12,10 +12,9 @@ from src.state import AgentState
 def main() -> None:
     """Invoke the graph with a sample issue and print the resulting state."""
     initial_state: AgentState = {
-    "issue": """Division by zero is not handled in calculator.py:34-36:
-    def divide(a, b):
-        # TODO: handle division by zero
-        return a / b""",
+    "issue": """Duplicate helper function
+    Location: is_number_check(), calculator.py:53-58
+    This is byte-for-byte identical to is_number() in utils.py. Two copies of the same logic means a fix or bugfix must be made in two places — a classic maintenance trap (violates DRY).""",
     }
 
     final_state = graph.invoke(initial_state)

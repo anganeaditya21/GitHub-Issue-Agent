@@ -15,16 +15,24 @@ from src.tools.verification import prepare_temp_repo, run_pytest, write_file
 
 
 def verifier(state: AgentState) -> AgentState:
-    """Apply the patch + tests to a temp copy and run pytest."""
-    if not state.get("patch") or not state.get("tests"):
+    """Apply the patch (and any new tests) to a temp copy and run pytest.
+
+    For behavioral issues, new tests were written and are run alongside the
+    existing ones. For refactors, no new tests exist, so we run only the repo's
+    EXISTING tests — a regression check that the change broke nothing.
+    """
+    if not state.get("patch"):
         return {
             "tests_passed": False,
-            "test_output": "No patch or tests were produced; nothing to verify.",
+            "test_output": "No patch was produced; nothing to verify.",
         }
 
     temp_repo = prepare_temp_repo(get_repo_path())
     write_file(temp_repo, state["patch_path"], state["patch"])
-    write_file(temp_repo, state["tests_path"], state["tests"])
+
+    # New tests only exist for behavioral issues; refactors skip the Test Writer.
+    if state.get("tests") and state.get("tests_path"):
+        write_file(temp_repo, state["tests_path"], state["tests"])
 
     passed, output = run_pytest(temp_repo)
     return {"tests_passed": passed, "test_output": output}

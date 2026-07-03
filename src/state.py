@@ -28,6 +28,10 @@ class AgentState(TypedDict, total=False):
     # Input: the GitHub issue description — the task to solve.
     issue: str
 
+    # Written by the Classifier: "behavioral" (testable output change) or
+    # "refactor" (no behavior change). Decides how the fix is verified.
+    issue_type: str
+
     # Written by the Reader agent: relevant code/files gathered for the issue.
     context: str
 
@@ -40,6 +44,10 @@ class AgentState(TypedDict, total=False):
 
     # Written by the Writer agent: repo-relative path of the file `patch` replaces.
     patch_path: str
+
+    # Written by the Writer agent: how many times it has attempted the fix.
+    # Drives the retry loop's stop condition (see MAX_ATTEMPTS in graph.py).
+    attempts: int
 
     # Written by the Test Writer agent: the full content of a test file.
     tests: str

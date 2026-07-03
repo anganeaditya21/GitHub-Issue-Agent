@@ -53,7 +53,10 @@ def run_pytest(root: Path) -> tuple[bool, str]:
     """
     try:
         result = subprocess.run(
-            [sys.executable, "-m", "pytest", "-q", str(root)],
+            # --import-mode=importlib lets pytest handle test files that share a
+            # basename across different folders (e.g. an existing tests/test_x.py
+            # plus a newly written test_x.py) without an "import file mismatch".
+            [sys.executable, "-m", "pytest", "-q", "--import-mode=importlib", str(root)],
             cwd=str(root),
             capture_output=True,
             text=True,

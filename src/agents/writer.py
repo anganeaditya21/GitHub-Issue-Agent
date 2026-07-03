@@ -40,21 +40,44 @@ class CodeEdit(BaseModel):
     new_content: str = Field(description="The COMPLETE new content of that file.")
 
 
+def _first_attempt_prompt(state: AgentState) -> str:
+    """Human message for the first attempt."""
+    return (
+        f"Issue:\n{state['issue']}\n\n"
+        f"Plan:\n{state['plan']}\n\n"
+        f"Current code:\n{state['context']}\n\n"
+        "Return the file path and its complete new content."
+    )
+
+
+def _retry_prompt(state: AgentState) -> str:
+    """Human message for a retry: reflect on the previous failure and fix it."""
+    return (
+        f"Issue:\n{state['issue']}\n\n"
+        f"Plan:\n{state['plan']}\n\n"
+        "Your PREVIOUS attempt FAILED the tests below. Fix the code so the tests "
+        "pass. Change only what is needed.\n\n"
+        f"Your previous code ({state['patch_path']}):\n{state['patch']}\n\n"
+        f"The tests (do not change these):\n{state['tests']}\n\n"
+        f"Test failure output:\n{state['test_output']}\n\n"
+        "Return the file path and its complete corrected content."
+    )
+
+
 def writer(state: AgentState) -> AgentState:
-    """Produce the full new content of the file that implements the plan."""
+    """Produce the full new content of the file that implements the plan.
+
+    On a retry (a previous attempt exists and its tests failed), the Writer
+    reflects on the failure — it is shown its previous code and the pytest
+    output — and produces a corrected version.
+    """
+    is_retry = bool(state.get("test_output")) and not state.get("tests_passed")
+    human = _retry_prompt(state) if is_retry else _first_attempt_prompt(state)
+
     llm = get_llm().with_structured_output(CodeEdit)
-    messages = [
-        SystemMessage(content=SYSTEM_PROMPT),
-        HumanMessage(
-            content=(
-                f"Issue:\n{state['issue']}\n\n"
-                f"Plan:\n{state['plan']}\n\n"
-                f"Current code:\n{state['context']}\n\n"
-                "Return the file path and its complete new content."
-            )
-        ),
-    ]
-    edit = llm.invoke(messages)
+    edit = llm.invoke(
+        [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=human)]
+    )
 
     # Anti-hallucination check: warn (in logs) if the chosen path is not a real
     # repo file. We still keep it — the path is validated again at apply time.
@@ -62,4 +85,8 @@ def writer(state: AgentState) -> AgentState:
     if edit.file_path not in known_files:
         print(f"[writer] warning: '{edit.file_path}' is not an existing repo file.")
 
-    return {"patch": edit.new_content, "patch_path": edit.file_path}
+    return {
+        "patch": edit.new_content,
+        "patch_path": edit.file_path,
+        "attempts": state.get("attempts", 0) + 1,
+    }

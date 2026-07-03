@@ -32,6 +32,8 @@ SYSTEM_PROMPT: str = (
     "- Return the full content of ONE test file.\n"
     "- Use pytest conventions (test_ functions and assert statements).\n"
     "- Do NOT modify the source code; only write tests.\n"
+    "- Test ONLY the function/behavior the issue is about; do NOT add tests for "
+    "unrelated functions in the file.\n"
     "- Match the project's existing test style and imports if shown."
 )
 
@@ -44,7 +46,15 @@ class TestFile(BaseModel):
 
 
 def test_writer(state: AgentState) -> AgentState:
-    """Generate a pytest test file that verifies the patch."""
+    """Generate a pytest test file that verifies the patch.
+
+    Idempotent: the tests are the stable "spec" for the retry loop, so they are
+    generated once. On a retry (tests already present) this is a no-op and the
+    same tests are reused while the Writer iterates on the code.
+    """
+    if state.get("tests"):
+        return {}
+
     llm = get_llm().with_structured_output(TestFile)
     messages = [
         SystemMessage(content=SYSTEM_PROMPT),
